@@ -1,6 +1,6 @@
 # ============================================================================
-# DE TEST FRAMEWORK - WEB BACKEND
-# Automatically discovers YAML configs and processes uploaded files
+# DE TEST FRAMEWORK - WEB BACKEND (PHASE 2 - INTEGRATED)
+# Connects to actual unit_test_framework for real test execution
 # ============================================================================
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -17,6 +17,32 @@ from datetime import datetime
 import logging
 import shutil
 import yaml
+import sys
+import traceback
+
+# ============================================================================
+# ADD FRAMEWORK PATH
+# ============================================================================
+
+# Add the actual framework to path
+FRAMEWORK_PATH = Path("/Users/nicole/Downloads/repo")
+if FRAMEWORK_PATH.exists():
+    sys.path.insert(0, str(FRAMEWORK_PATH))
+    print(f"✓ Framework path added: {FRAMEWORK_PATH}")
+else:
+    print(f"⚠ Framework path not found: {FRAMEWORK_PATH}")
+
+# Try importing framework components
+try:
+    from unit_test_framework.pipeline import JobManager
+    from unit_test_framework.utils import ReadManager
+    from unit_test_framework.config import JobConfig
+    from unit_test_framework.utils.process.setup_logger import LogFile
+    FRAMEWORK_AVAILABLE = True
+    print("✓ Framework imports successful")
+except ImportError as e:
+    FRAMEWORK_AVAILABLE = False
+    print(f"⚠ Framework import failed: {e}")
 
 # ============================================================================
 # LOGGING SETUP
@@ -32,7 +58,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title="DE Test Framework",
     description="Upload CSV files and run data engineering tests",
-    version="1.0.0"
+    version="2.0.0-Phase2"
 )
 
 # Enable CORS
@@ -54,37 +80,28 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 RESULTS_DIR = Path("results")
 RESULTS_DIR.mkdir(exist_ok=True)
 
-# Path to framework YAML configs (adjust if needed)
-YAML_CONFIG_DIR = Path("../unit_test_framework/resource/config")
-
-# Fallback if path not found
-if not YAML_CONFIG_DIR.exists():
-    logger.warning(f"YAML config dir not found at {YAML_CONFIG_DIR}")
-    YAML_CONFIG_DIR = Path("./config")  # Local fallback
-    YAML_CONFIG_DIR.mkdir(exist_ok=True)
+# YAML config directory
+YAML_CONFIG_DIR = Path("/Users/nicole/Downloads/repo/unit_test_framework/resource/config")
 
 logger.info(f"YAML Config Directory: {YAML_CONFIG_DIR}")
+logger.info(f"Framework Available: {FRAMEWORK_AVAILABLE}")
 
 # ============================================================================
 # HELPER FUNCTIONS
 # ============================================================================
 
 def find_all_yaml_configs():
-    """
-    Scan YAML config directory and return all test configurations.
-    Automatically discovers ETL_1, ETL_2, ETL_4 configs.
-    """
+    """Auto-discover all YAML test configs"""
     configs = []
     
     try:
         if not YAML_CONFIG_DIR.exists():
-            logger.warning(f"Config dir does not exist: {YAML_CONFIG_DIR}")
+            logger.warning(f"Config dir not found: {YAML_CONFIG_DIR}")
             return configs
         
-        # Recursively find all YAML files
+        # Find all YAML files
         for yaml_file in YAML_CONFIG_DIR.rglob("*.yaml"):
             try:
-                # Read YAML to get metadata
                 with open(yaml_file, 'r', encoding='utf-8') as f:
                     yaml_data = yaml.safe_load(f)
                 
@@ -107,7 +124,6 @@ def find_all_yaml_configs():
                 logger.error(f"Error reading {yaml_file}: {str(e)}")
                 continue
         
-        # Sort by name
         configs.sort(key=lambda x: x['name'])
         logger.info(f"Found {len(configs)} total configs")
         
@@ -119,49 +135,86 @@ def find_all_yaml_configs():
 
 async def run_test_async(execution_id: str, source_file: str, config_name: str, config_path: str):
     """
-    Run test in background.
-    In Phase 2, this will call real framework.
-    For now, simulates execution.
+    Run test in background using actual framework (Phase 2)
     """
     try:
-        logger.info(f"[{execution_id}] Starting test with config: {config_name}")
-        
-        # Simulate test execution steps
-        steps = [
-            ("Load Configuration", 2),
-            ("Discover Source Files", 3),
-            ("Validate Source Data", 10),
-            ("Apply Transformations", 15),
-            ("Generate Output", 8),
-            ("Create PDF Report", 5),
-        ]
+        logger.info(f"[{execution_id}] Starting test: {config_name}")
         
         result_file = RESULTS_DIR / f"{execution_id}_results.json"
         
-        for step_name, duration in steps:
-            logger.info(f"[{execution_id}] {step_name}")
-            await asyncio.sleep(0.5)  # Simulate work
+        if not FRAMEWORK_AVAILABLE:
+            logger.error(f"[{execution_id}] Framework not available")
+            raise Exception("Framework not available. Check imports.")
         
-        # Store result
-        results = {
-            "execution_id": execution_id,
-            "status": "completed",
-            "source_file": source_file,
-            "config_name": config_name,
-            "config_path": config_path,
-            "timestamp": datetime.now().isoformat(),
-            "files": {
-                "csv": f"{execution_id}_output.csv",
-                "pdf": f"{execution_id}_report.pdf"
-            },
-            "message": "Test completed successfully"
-        }
+        # =====================================================================
+        # PHASE 2: ACTUAL FRAMEWORK EXECUTION
+        # =====================================================================
         
-        with open(result_file, "w") as f:
-            json.dump(results, f, indent=2)
+        try:
+            # Create logger for this test
+            test_logger = LogFile(
+                name=f"Test_{execution_id}",
+                log_dir=RESULTS_DIR,
+                job_name=config_name
+            ).get_logger()
+            
+            # Read YAML configuration
+            logger.info(f"[{execution_id}] Reading config: {config_path}")
+            yaml_config = ReadManager(
+                logger=test_logger,
+                read_type="yaml"
+            ).manage(file_path=Path(config_path))
+            
+            logger.info(f"[{execution_id}] Config loaded: {yaml_config.get('report_name')}")
+            
+            # Execute using JobManager
+            logger.info(f"[{execution_id}] Executing JobManager")
+            job_manager = JobManager(logger=test_logger)
+            job_manager.manage(yaml_config=yaml_config)
+            
+            logger.info(f"[{execution_id}] Test execution completed")
+            
+            # Store success result
+            results = {
+                "execution_id": execution_id,
+                "status": "completed",
+                "source_file": source_file,
+                "config_name": config_name,
+                "config_path": config_path,
+                "timestamp": datetime.now().isoformat(),
+                "files": {
+                    "csv": f"{execution_id}_output.csv",
+                    "pdf": f"{execution_id}_report.pdf"
+                },
+                "message": "Test completed successfully",
+                "framework": "Phase 2 - Integrated"
+            }
+            
+            with open(result_file, "w") as f:
+                json.dump(results, f, indent=2)
+            
+            logger.info(f"[{execution_id}] Results saved")
         
-        logger.info(f"[{execution_id}] Test completed")
-        
+        except Exception as framework_error:
+            logger.error(f"[{execution_id}] Framework execution error: {str(framework_error)}")
+            logger.error(traceback.format_exc())
+            
+            # Store error result
+            results = {
+                "execution_id": execution_id,
+                "status": "error",
+                "source_file": source_file,
+                "config_name": config_name,
+                "timestamp": datetime.now().isoformat(),
+                "error": str(framework_error),
+                "traceback": traceback.format_exc()
+            }
+            
+            with open(result_file, "w") as f:
+                json.dump(results, f, indent=2)
+            
+            raise
+    
     except Exception as e:
         logger.error(f"[{execution_id}] Test failed: {str(e)}")
 
@@ -176,30 +229,33 @@ async def root():
     return {
         "status": "online",
         "service": "DE Test Framework",
-        "version": "2.0.0",
-        "features": ["Auto YAML discovery", "Real-time progress", "Download results"]
+        "version": "2.0.0-Phase2",
+        "phase": "Integration",
+        "framework_available": FRAMEWORK_AVAILABLE,
+        "features": ["Auto YAML discovery", "Real test execution", "Download results"]
     }
 
 
 @app.get("/api/health")
 async def health():
     """API health check"""
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+        "framework_available": FRAMEWORK_AVAILABLE
+    }
 
 
 @app.get("/api/configs")
 async def get_available_configs():
-    """
-    Get all available test configurations.
-    Automatically scans YAML directory.
-    """
+    """Get all available test configurations"""
     try:
         configs = find_all_yaml_configs()
         
         return {
             "status": "success",
             "count": len(configs),
-            "configs": configs
+            "configs": configs,
+            "framework_available": FRAMEWORK_AVAILABLE
         }
     
     except Exception as e:
@@ -216,11 +272,8 @@ async def upload_file(
     sourceFile: UploadFile = File(...),
     configId: str = ""
 ):
-    """
-    Upload source CSV file and select configuration.
-    """
+    """Upload source CSV file and run test"""
     try:
-        # Generate execution ID
         execution_id = str(uuid.uuid4())[:8]
         
         # Create session directory
@@ -235,8 +288,6 @@ async def upload_file(
             f.write(content)
         
         logger.info(f"[{execution_id}] Received file: {sourceFile.filename}")
-        logger.info(f"[{execution_id}] File size: {len(content)} bytes")
-        logger.info(f"[{execution_id}] Config: {configId}")
         
         # Find config path
         all_configs = find_all_yaml_configs()
@@ -296,7 +347,6 @@ async def get_status(execution_id: str):
                 results = json.load(f)
             return results
         
-        # Still processing
         return {
             "execution_id": execution_id,
             "status": "processing",
@@ -334,7 +384,7 @@ async def get_results(execution_id: str):
 
 @app.get("/api/download/{execution_id}/{file_type}")
 async def download_file(execution_id: str, file_type: str):
-    """Download generated files (CSV or PDF)"""
+    """Download generated files"""
     try:
         if file_type == "csv":
             file_path = RESULTS_DIR / f"{execution_id}_output.csv"
@@ -347,12 +397,8 @@ async def download_file(execution_id: str, file_type: str):
         else:
             raise HTTPException(status_code=400, detail="Invalid file type")
         
-        # Create dummy files for now (will be real in Phase 2)
         if not file_path.exists():
-            if file_type == "csv":
-                file_path.write_text("column1,column2,column3\nvalue1,value2,value3\n")
-            else:
-                file_path.write_bytes(b"%PDF-1.4\nSample PDF content")
+            raise HTTPException(status_code=404, detail="File not found")
         
         logger.info(f"Downloading: {filename}")
         
@@ -368,23 +414,14 @@ async def download_file(execution_id: str, file_type: str):
 
 
 # ============================================================================
-# SERVE FRONTEND
-# ============================================================================
-
-frontend_dist = Path("../frontend/dist")
-if frontend_dist.exists():
-    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="static")
-
-
-# ============================================================================
 # RUN SERVER
 # ============================================================================
 
 if __name__ == "__main__":
     import uvicorn
     
-    logger.info("Starting DE Test Framework Backend")
-    logger.info(f"Config directory: {YAML_CONFIG_DIR}")
+    logger.info("Starting DE Test Framework Backend - Phase 2")
+    logger.info(f"Framework Available: {FRAMEWORK_AVAILABLE}")
     
     uvicorn.run(
         app,
