@@ -9,10 +9,11 @@ services:
       - ./backend:/app
       - ./uploads:/app/uploads
       - ./results:/app/results
-      - ../unit_test_framework:/app/../unit_test_framework
+      - /Users/nicole/Downloads/repo:/framework
     environment:
       - ENV=development
       - PYTHONUNBUFFERED=1
+      - YAML_CONFIG_DIR=/framework/unit_test_framework/resource/config
     command: python main.py
     depends_on:
       - frontend
