@@ -1,4 +1,16 @@
-ls C:\Users\ITG02022\Downloads\repo
+Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
 
-
-ls "C:\Users\ITG02022\Downloads\repo\unit_test_framework"
+PS C:\Users\ITG02022\de_unittesting_web> ls C:\Users\ITG02022\Downloads\repo
+PS C:\Users\ITG02022\de_unittesting_web> ls C:\Users\ITG02022\Downloads\repo
+PS C:\Users\ITG02022\de_unittesting_web> 
+PS C:\Users\ITG02022\de_unittesting_web> dir C:\Users\ITG02022\Downloads\repo 
+PS C:\Users\ITG02022\de_unittesting_web> ls "C:\Users\ITG02022\Downloads\repo\unit_test_framework"
+ls : Cannot find path 'C:\Users\ITG02022\Downloads\repo\unit_test_framework' because it does not exist.
+At line:1 char:1
++ ls "C:\Users\ITG02022\Downloads\repo\unit_test_framework"
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\ITG020..._test_framework:String) [Get-ChildItem], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+ 
+PS C:\Users\ITG02022\de_unittesting_web> 
