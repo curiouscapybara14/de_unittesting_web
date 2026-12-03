@@ -9,7 +9,7 @@ services:
       - ./backend:/app
       - ./uploads:/app/uploads
       - ./results:/app/results
-      - /Users/nicole/Downloads/repo:/framework
+      - C:\Users\ITG02022\Downloads\repo:/framework
     environment:
       - ENV=development
       - PYTHONUNBUFFERED=1
