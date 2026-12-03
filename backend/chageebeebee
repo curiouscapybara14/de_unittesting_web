@@ -1,13 +1,4 @@
-C:\Users\ITG02022\de_unittesting_web>docker logs de_unittesting_web-backend-1
-✓ Framework path added: /framework
-⚠ Framework import failed: No module named 'unit_test_framework'
-INFO:__main__:YAML Config Directory: /framework/unit_test_framework/resource/config
-INFO:__main__:Framework Available: False
-INFO:__main__:Starting DE Test Framework Backend - Phase 2
-INFO:__main__:Framework Available: False
-INFO:     Started server process [1]
-INFO:     Waiting for application startup.
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+ls C:\Users\ITG02022\Downloads\repo
 
-C:\Users\ITG02022\de_unittesting_web>
+
+ls "C:\Users\ITG02022\Downloads\repo\unit_test_framework"
